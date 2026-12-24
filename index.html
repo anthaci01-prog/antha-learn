@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Antha Learn 2.0 - Prof IA</title>
+<meta name="claude:search" content="Antha Learn 2.0 est une application de révision pour élèves. On y saisit ses notes, on voit sa moyenne et ses matières prioritaires, on génère des fiches de cours et on discute avec un prof IA. Interface mobile bleue avec barre de navigation en bas, proche d’une app de suivi scolaire.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#007BFF">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#F2F4F7;--card:#fff;--tx:#14171a;--mut:#6b7280;--bl:#007BFF;--soft:#D6E9FF;--bd:#ddd;--chat:#F8FAFF;--tag:#EEF2FF;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1419;--card:#1a2129;--tx:#e8ecf0;--mut:#9aa5b1;--soft:#12304f;--bd:#33404d;--chat:#141b22;--tag:#1d2a3d}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1419;--card:#1a2129;--tx:#e8ecf0;--mut:#9aa5b1;--soft:#12304f;--bd:#33404d;--chat:#141b22;--tag:#1d2a3d}
+*{margin:0;padding:0;box-sizing:border-box;font-family:system-ui,Arial}
+html,body{background:var(--bg);color:var(--tx)}
+body{padding-bottom:120px}
+.top{text-align:center;padding:18px 12px 8px;background:var(--card)}
+.top h1{font-size:24px}.top p{color:var(--mut)}
+.moy{font-size:58px;font-weight:900;text-align:center}
+.moy span{font-size:26px;color:var(--mut)}
+.prio{text-align:center;margin:8px}
+.prio b{background:var(--tag);padding:6px 12px;border-radius:20px;font-size:13px}
+.card{background:var(--card);margin:14px;border-radius:18px;padding:16px;box-shadow:0 2px 10px #0001}
+.card h2{font-size:17px;margin-bottom:8px}
+.row{display:flex;gap:12px;margin:14px}
+.mini{flex:1;background:var(--card);border-radius:16px;padding:14px;cursor:pointer}
+.mini h3{font-size:14px;color:var(--mut)}.mini b{font-size:22px}
+.blue{background:var(--bl);color:#fff;border:none;width:100%;padding:14px;border-radius:12px;font-size:16px;font-weight:700;margin-top:12px;cursor:pointer}
+.blue:disabled{opacity:.5}
+.input{width:100%;padding:13px;border:1.5px solid var(--bd);border-radius:12px;font-size:15px;margin-top:10px;background:var(--card);color:var(--tx)}
+.line{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--bd)}
+.line:last-child{border:none}.line span{flex:1}
+.line .input{width:80px;margin:0;padding:8px}
+.x{border:none;background:none;font-size:18px;cursor:pointer;color:var(--mut)}
+.badge{background:#FFF2CC;color:#5a4500;padding:3px 8px;border-radius:10px;font-size:12px}
+.chat{height:340px;overflow-y:auto;background:var(--chat);border-radius:14px;padding:12px;margin-top:12px;display:flex;flex-direction:column;gap:10px}
+.msg{padding:10px 12px;border-radius:14px;max-width:88%;font-size:15px;line-height:1.5;white-space:pre-line}
+.prof{background:var(--card);border:1px solid var(--soft);align-self:flex-start}
+.eleve{background:var(--bl);color:#fff;align-self:flex-end}
+.send{display:flex;gap:8px}.send .blue{width:auto;padding:0 18px;margin-top:10px}
+details{padding:10px 0;border-bottom:1px solid var(--bd)}
+details p{margin-top:8px;white-space:pre-line;line-height:1.5;font-size:14px}
+summary{cursor:pointer;font-weight:600}
+.nav{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom,0px));left:12px;right:12px;background:var(--card);border-radius:30px;display:flex;justify-content:space-around;padding:10px;box-shadow:0 4px 20px #0002}
+.nav button{border:none;background:none;font-size:12px;cursor:pointer;color:var(--mut)}
+.nav button.active{color:var(--bl);font-weight:800}
+.empty{color:var(--mut);font-size:14px;padding:8px 0}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<nav class="nav" id="nav"></nav>
+<script>
+const h=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a){k==="class"?e.className=a[k]:k.startsWith("on")?e[k]=a[k]:e.setAttribute(k,a[k])}c.flat().forEach(x=>e.append(x));return e};
+let S=null;
+try{S=JSON.parse(localStorage.getItem("antha2"))}catch(e){}
+S=S||{notes:[{m:"Maths",n:11,c:3},{m:"Français",n:14,c:3},{m:"Histoire",n:15,c:2},{m:"Anglais",n:16,c:2},{m:"SVT",n:12,c:2},{m:"Physique",n:13,c:2}],fiches:[],chat:[]};
+const save=()=>{try{localStorage.setItem("antha2",JSON.stringify(S))}catch(e){}};
+S.abo=S.abo||{debut:Date.now()};S.abo.id=S.abo.id||(crypto.randomUUID?crypto.randomUUID():String(Math.random()).slice(2)+Date.now());save();
+const PRIX={mois:"2 500 FCFA",an:"25 000 FCFA"};
+const jours=()=>Math.max(0,30-Math.floor((Date.now()-S.abo.debut)/864e5));
+const statut=()=>S.abo.jusqu>Date.now()?"💎 Premium actif jusqu’au "+new Date(S.abo.jusqu).toLocaleDateString("fr-FR"):jours()>0?"🎁 Essai gratuit : "+jours()+" jour"+(jours()>1?"s":"")+" restant"+(jours()>1?"s":""):"⏳ Essai terminé";
+const co=x=>x.c>0?x.c:1;
+const moy=()=>{const t=S.notes.reduce((a,x)=>a+co(x),0);return t?S.notes.reduce((a,x)=>a+x.n*co(x),0)/t:0};
+const maj=()=>{const e=document.getElementById("mm");if(e)e.textContent="Moyenne pondérée : "+moy().toFixed(1)+"/20"};
+const prio=()=>[...S.notes].sort((a,b)=>(20-b.n)*co(b)-(20-a.n)*co(a)).slice(0,3);
+let sample=null;
+try{window.claude&&window.claude.use("sample").then(s=>{sample=s;if(page==="prof"||page==="fiches")go(page)}).catch(()=>{})}catch(e){}
+// Hors claude.ai : le prof IA et les codes passent par ton serveur (ia_server.py)
+const API_URL="https://TON-SERVEUR.com";
+if(!window.claude){sample=async(input)=>{
+  const messages=typeof input==="string"?[{role:"user",content:input}]:input;
+  const r=await fetch(API_URL+"/ia",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages})});
+  if(!r.ok)throw new Error("ia");
+  return await r.json();
+}}
+const iaMsg="L’IA n’est pas disponible ici pour le moment.";
+let page="accueil",busy=false;
+
+const TABS=[["accueil","🏠","Accueil"],["notes","📊","Notes"],["fiches","📖","Fiches"],["prof","🎓","Prof IA"],["abo","💎","Premium"]];
+function go(p){
+  page=p;
+  const nav=document.getElementById("nav");nav.replaceChildren();
+  TABS.forEach(([id,i,l])=>nav.append(h("button",{class:id===p?"active":"",onclick:()=>go(id)},i+" "+l)));
+  const app=document.getElementById("app");app.replaceChildren(views[p]());
+  window.scrollTo(0,0);
+}
+
+const views={
+accueil(){
+  const m=moy();
+  return h("div",{},
+    h("div",{class:"top"},h("h1",{},"Antha Learn 2.0"),h("p",{},"Créé par Antha"),
+      h("div",{style:"margin-top:14px"},h("p",{},"Moyenne générale"),
+        h("div",{class:"moy"},m.toFixed(1),h("span",{},"/20")),
+        h("div",{class:"prio"},h("b",{},"🔵 "+Math.min(3,S.notes.length)+" matières prioritaires")))),
+    h("div",{class:"card",style:"cursor:pointer",onclick:()=>go("abo")},h("b",{},statut()),h("p",{class:"empty"},"Voir les offres Premium →")),
+    h("div",{class:"row"},
+      h("div",{class:"mini",onclick:()=>go("fiches")},h("h3",{},"Fiches de cours"),h("b",{},S.fiches.length+" résumé"+(S.fiches.length>1?"s":"")),h("p",{style:"color:var(--bl)"},"📖 Réviser")),
+      h("div",{class:"mini",onclick:()=>go("prof")},h("h3",{},"Prof IA"),h("b",{},"Pose ta question"),h("p",{style:"color:var(--bl)"},"🎓 Discuter"))),
+    h("div",{class:"card"},h("h2",{},"À travailler en priorité"),
+      S.notes.length?prio().map(x=>h("div",{class:"line"},h("span",{},x.m+" (coef "+co(x)+")"),h("b",{},x.n+"/20"),h("span",{class:"badge"},"à réviser"))):h("p",{class:"empty"},"Ajoute tes notes pour voir tes priorités.")),
+    h("div",{style:"margin:0 14px"},h("button",{class:"blue",onclick:()=>go("prof")},"Demander de l’aide au prof IA")));
+},
+notes(){
+  const list=h("div",{});
+  if(S.notes.length)list.append(h("div",{class:"line"},h("span",{class:"empty"},"Matière"),h("span",{class:"empty",style:"width:80px;flex:none"},"Coef"),h("span",{class:"empty",style:"width:80px;flex:none"},"Note"),h("span",{style:"width:18px;flex:none"})));
+  S.notes.forEach((x,i)=>list.append(h("div",{class:"line"},h("span",{},x.m),
+    h("input",{class:"input",type:"number",min:"0.5",max:"10",step:"0.5",value:co(x),onchange:e=>{const v=parseFloat(e.target.value);if(v>0&&v<=10){x.c=v;save();maj()}else e.target.value=co(x)}}),
+    h("input",{class:"input",type:"number",min:"0",max:"20",step:"0.5",value:x.n,onchange:e=>{const v=parseFloat(e.target.value);if(v>=0&&v<=20){x.n=v;save();maj()}else e.target.value=x.n}}),
+    h("button",{class:"x",onclick:()=>{S.notes.splice(i,1);save();go("notes")}},"✕"))));
+  if(!S.notes.length)list.append(h("p",{class:"empty"},"Aucune matière pour l’instant."));
+  const nom=h("input",{class:"input",placeholder:"Matière (ex : Anglais)"});
+  const note=h("input",{class:"input",type:"number",min:"0",max:"20",step:"0.5",placeholder:"Note sur 20"});
+  const coef=h("input",{class:"input",type:"number",min:"0.5",max:"10",step:"0.5",placeholder:"Coefficient (ex : 2)",value:"1"});
+  return h("div",{},
+    h("div",{class:"top"},h("h1",{},"Mes notes"),h("p",{id:"mm"},"Moyenne pondérée : "+moy().toFixed(1)+"/20")),
+    h("div",{class:"card"},list),
+    h("div",{class:"card"},h("h2",{},"Ajouter une matière"),nom,note,coef,
+      h("button",{class:"blue",onclick:()=>{const v=parseFloat(note.value);if(!nom.value.trim()||!(v>=0&&v<=20))return;S.notes.push({m:nom.value.trim(),n:v,c:parseFloat(coef.value)>0?parseFloat(coef.value):1});save();go("notes")}},"Ajouter")));
+},
+fiches(){
+  const sel=h("select",{class:"input"},S.notes.map(x=>h("option",{value:x.m},x.m)));
+  const chap=h("input",{class:"input",placeholder:"Chapitre (ex : Les fractions)"});
+  const btn=h("button",{class:"blue"},"✨ Générer la fiche");
+  const msg=h("p",{class:"empty"},sample?"":iaMsg);
+  btn.onclick=async()=>{
+    if(!sample||busy||!chap.value.trim())return;
+    busy=true;btn.disabled=true;btn.textContent="Rédaction…";msg.textContent="";
+    try{
+      const r=await sample("Écris une fiche de révision claire pour un élève sur le chapitre « "+chap.value.trim()+" » en "+sel.value+". Structure : Définitions, À retenir (tirets), Exemple, Piège à éviter. Texte brut sans markdown, 180 mots maximum, en français.",{cache:false});
+      S.fiches.unshift({m:sel.value,c:chap.value.trim(),t:r.text});save();busy=false;go("fiches");
+    }catch(e){busy=false;btn.disabled=false;btn.textContent="✨ Générer la fiche";msg.textContent=e&&e.code==="not_granted"?"Autorisation refusée : impossible de générer la fiche.":"Erreur, réessaie dans un instant."}
+  };
+  const list=h("div",{});
+  S.fiches.forEach((f,i)=>list.append(h("details",{},h("summary",{},f.m+" · "+f.c),h("p",{},f.t),h("button",{class:"x",onclick:()=>{S.fiches.splice(i,1);save();go("fiches")}},"🗑 Supprimer"))));
+  if(!S.fiches.length)list.append(h("p",{class:"empty"},"Pas encore de fiche. Génère la première !"));
+  return h("div",{},h("div",{class:"top"},h("h1",{},"Fiches de cours"),h("p",{},S.fiches.length+" résumé"+(S.fiches.length>1?"s":""))),
+    h("div",{class:"card"},h("h2",{},"Nouvelle fiche"),sel,chap,btn,msg),h("div",{class:"card"},list));
+},
+abo(){
+  const info=h("p",{class:"empty",style:"text-align:center;padding:0 14px"});
+  const tel=(nom,num,joli)=>{const b=h("button",{class:"x",onclick:()=>{try{navigator.clipboard.writeText(num).then(()=>{b.textContent="✅ Copié"}).catch(()=>{b.textContent=num})}catch(e){b.textContent=num}}},"📋 Copier");return h("div",{class:"line"},h("span",{},h("b",{},nom),h("br",{}),joli),b)};
+  const code=h("input",{class:"input",placeholder:"Ton code (ex : AL-XXXX-XXXX)"});
+  const act=h("button",{class:"blue",onclick:async()=>{
+    if(typeof API_URL==="undefined"){info.textContent="L’activation par code marche dans l’app installée, pas dans cet aperçu.";return}
+    act.disabled=true;
+    try{
+      const r=await fetch(API_URL+"/activer",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:code.value,appareil:S.abo.id})});
+      const d=await r.json();
+      if(r.ok){S.abo.jusqu=d.jusqu;save();go("abo")}else{info.textContent="Code refusé : "+(d.error||"erreur");act.disabled=false}
+    }catch(e){info.textContent="Impossible de joindre le serveur.";act.disabled=false}
+  }},"Activer mon code");
+  const offre=(titre,prix,per,note,star)=>h("div",{class:"card",style:star?"border:2px solid var(--bl)":""},
+    star?h("span",{class:"badge"},"Le plus avantageux"):"",
+    h("h2",{style:"margin-top:6px"},titre),
+    h("div",{class:"moy",style:"font-size:36px;text-align:left"},prix,h("span",{style:"font-size:16px"}," "+per)),
+    h("p",{class:"empty"},note),
+    h("button",{class:"blue",onclick:()=>{info.textContent="Ton mois d’essai est déjà actif. Pour t’abonner ensuite, paie par Mobile Money avec les numéros ci-dessous."}},"Essayer 1 mois gratuit"));
+  return h("div",{},
+    h("div",{class:"top"},h("h1",{},"Premium"),h("p",{},statut())),
+    h("div",{class:"card"},h("h2",{},"Avec Premium"),
+      h("div",{class:"line"},h("span",{},"✅ Prof IA illimité")),
+      h("div",{class:"line"},h("span",{},"✅ Fiches de cours illimitées")),
+      h("div",{class:"line"},h("span",{},"✅ Suivi des notes et coefficients"))),
+    offre("Mensuel",PRIX.mois,"/ mois","1 mois offert, puis "+PRIX.mois+" par mois.",false),
+    offre("Annuel",PRIX.an,"/ an","1 mois offert, puis "+PRIX.an+" par an.",true),
+    info,
+    h("div",{class:"card"},h("h2",{},"J’ai un code"),code,act),
+    h("div",{class:"card"},h("h2",{},"Moyens de paiement"),
+      h("p",{class:"empty"},"Mobile Money : envoie le montant de ton offre à l’un des numéros ci-dessous."),
+      tel("Orange Money · Wave","0705552492","07 05 55 24 92"),
+      tel("MTN MoMo · Wave","0504987273","05 04 98 72 73"),
+      h("p",{class:"empty"},"Après le paiement, envoie la capture de la confirmation à l’un de ces numéros : tu reçois ton code d’activation. Entre-le dans « J’ai un code » ci-dessus."),
+      h("p",{class:"empty"},"💳 Cartes bancaires : bientôt disponible.")));
+},
+prof(){
+  const chat=h("div",{class:"chat"});
+  const draw=()=>{chat.replaceChildren();
+    if(!S.chat.length)chat.append(h("div",{class:"msg prof"},"Salut ! Je suis ton prof IA 👋 Pose-moi une question sur une leçon ou un exercice."));
+    S.chat.forEach(m=>chat.append(h("div",{class:"msg "+(m.role==="user"?"eleve":"prof")},m.content)));
+    chat.scrollTop=chat.scrollHeight};
+  const inp=h("input",{class:"input",placeholder:"Ta question…"});
+  const btn=h("button",{class:"blue"},"Envoyer");
+  const send=async()=>{
+    const q=inp.value.trim();if(!q||busy)return;
+    if(!sample){S.chat.push({role:"user",content:q},{role:"assistant",content:iaMsg});inp.value="";draw();return}
+    busy=true;btn.disabled=true;inp.value="";
+    S.chat.push({role:"user",content:q});
+    const rep={role:"assistant",content:"…"};S.chat.push(rep);draw();
+    let hist=S.chat.slice(-11,-1);while(hist.length&&hist[0].role!=="user")hist.shift();
+    hist=hist.map(m=>({role:m.role,content:m.content}));
+    const faibles=prio().map(x=>x.m+" ("+x.n+"/20)").join(", ");
+    hist[0].content="Tu es le prof IA d’Antha Learn, un tuteur bienveillant pour un élève. Explique simplement, étape par étape, avec un exemple, puis pose une petite question pour vérifier. Réponds en français, 150 mots maximum, sans markdown. Matières à travailler en priorité : "+(faibles||"non renseignées")+".\n\nConversation :\n"+hist[0].content;
+    try{
+      const r=await sample(hist,{cache:false,onText:({text})=>{rep.content=text;draw()}});
+      rep.content=r.text;
+    }catch(e){rep.content=e&&e.code==="not_granted"?"Tu as refusé l’accès : je ne peux pas répondre.":"Oups, je n’ai pas pu répondre. Réessaie."}
+    save();busy=false;btn.disabled=false;draw();
+  };
+  btn.onclick=send;inp.onkeydown=e=>{if(e.key==="Enter")send()};
+  draw();
+  return h("div",{},h("div",{class:"top"},h("h1",{},"Prof IA"),h("p",{},"Pose tes questions, il t’explique")),
+    h("div",{class:"card"},chat,h("div",{class:"send"},inp,btn),
+      h("button",{class:"x",style:"margin-top:10px",onclick:()=>{S.chat=[];save();go("prof")}},"🗑 Effacer la conversation")));
+}};
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+go("accueil");
+</script>
+</body>
+</html>
